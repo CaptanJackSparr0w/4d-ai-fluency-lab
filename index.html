@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4D AI Fluency Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Atkinson+Hyperlegible:wght@400;700&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a field workbook you click through. Sticky trail bar on top; one camp per view; paper cards on a snow background. Single light theme by choice (it mirrors the printed workbook). */
+:root{
+  --snow:#F3F7F6; --paper:#FFFFFF; --ink:#1B2733; --muted:#4A5866; --line:#C9D3DA;
+  --blue:#2F6FB0; --blue-soft:#E3EDF7; --slate:#2F4A63; --marigold:#F2A93B; --cream:#FFF4E0;
+  --good:#1F7A4D; --good-soft:#E2F3E8; --bad:#B23A2B; --bad-soft:#FBE7E3; --amber:#8A5300; --amber-soft:#FCEFD6;
+  --display:"Bricolage Grotesque", "Arial Black", Arial, sans-serif;
+  --body:"Atkinson Hyperlegible", Verdana, Arial, sans-serif;
+  --hand:"Caveat", "Comic Sans MS", cursive;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--snow);color:var(--ink);font-family:var(--body);font-size:18px;line-height:1.5}
+h1,h2,h3{margin:0;font-family:var(--display);font-weight:800;text-wrap:balance;line-height:1.05}
+p{margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.sr{position:absolute;left:-9999px}
+
+/* Trail bar */
+.bar{position:sticky;top:0;z-index:10;background:var(--snow);border-bottom:1.5px solid var(--ink)}
+.bar .wrap{display:flex;align-items:center;gap:18px;padding-top:10px;padding-bottom:10px}
+.brand{font-size:12px;font-weight:700;letter-spacing:3px;color:var(--blue);white-space:nowrap}
+.trail{flex:1;display:flex;align-items:center;list-style:none;margin:0;padding:0;overflow-x:auto}
+.trail li{display:flex;align-items:center;flex:1;min-width:max-content}
+.trail li:last-child{flex:none}
+.trail .seg{flex:1;height:0;border-top:3px dotted var(--line);margin:0 4px;min-width:10px}
+.trail .seg.done{border-top-color:var(--marigold)}
+.node{display:flex;align-items:center;gap:7px;text-decoration:none;color:var(--ink);padding:5px 10px 5px 5px;border-radius:999px;border:1.5px solid transparent;font-size:14px;font-weight:700;white-space:nowrap}
+.node[aria-current="page"]{border-color:var(--ink);background:var(--paper)}
+.flag{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--ink);background:var(--paper);font-size:12px}
+.node.done .flag{background:var(--marigold)}
+@media (max-width:760px){.brand{display:none}.node .lbl{display:none}.node{padding:4px}}
+
+main.wrap{padding:28px 20px 56px}
+.view{display:none}
+.view.on{display:block}
+
+/* Shared pieces */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:18px;flex-wrap:wrap}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:3px;color:var(--blue)}
+.head h2{font-size:clamp(34px,5vw,50px);margin-top:6px}
+.chip{font-size:13px;font-weight:700;padding:6px 14px;border:1.5px solid var(--ink);border-radius:999px;white-space:nowrap}
+.card{background:var(--paper);border:1.5px solid var(--ink);border-radius:16px;padding:20px 22px}
+.cream{background:var(--cream)}
+.stack{display:flex;flex-direction:column;gap:16px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:760px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+.tag{display:inline-block;background:var(--ink);color:#fff;font-size:12px;font-weight:700;letter-spacing:2px;padding:4px 10px;border-radius:6px}
+.tag.blue{background:var(--blue)}
+.tip{font-family:var(--hand);font-size:27px;line-height:1.2;color:var(--slate)}
+.status{font-size:15px;font-weight:700;color:var(--muted)}
+.next{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:24px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:#fff;font-weight:700;text-decoration:none;font-size:16px}
+.btn.ghost{background:var(--paper);color:var(--ink)}
+.btn.small{padding:7px 14px;font-size:14px}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.copied{font-size:14px;font-weight:700;color:var(--good)}
+.fb{font-size:16px;line-height:1.45;padding:10px 14px;border-radius:10px;margin-top:10px}
+.fb.good{background:var(--good-soft)} .fb.good b{color:var(--good)}
+.fb.mid{background:var(--amber-soft)} .fb.mid b{color:var(--amber)}
+.fb.bad{background:var(--bad-soft)} .fb.bad b{color:var(--bad)}
+.pill{padding:7px 16px;border:1.5px solid var(--ink);border-radius:999px;background:var(--paper);font-weight:700;font-size:15px}
+.pill[aria-pressed="true"]{background:var(--ink);color:#fff}
+.pill.right{background:var(--good);border-color:var(--good);color:#fff}
+.pill.wrong{background:var(--bad-soft);border-color:var(--bad)}
+textarea.fallback{width:100%;min-height:80px;font-family:monospace;font-size:12px;margin-top:8px}
+
+/* Cover */
+.hero{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:center}
+@media (max-width:860px){.hero{grid-template-columns:1fr}}
+.hero h1{font-size:clamp(46px,7vw,76px);letter-spacing:-1px}
+.hero .sub{font-size:20px;color:var(--muted);margin-top:14px;max-width:30ch}
+.map{position:relative;aspect-ratio:794/560;border-radius:20px;overflow:hidden;border:1.5px solid var(--ink);background:var(--snow)}
+.map svg{position:absolute;inset:0;width:100%;height:100%}
+.pin{position:absolute;transform:translate(-50%,-100%);background:var(--paper);border:1.5px solid var(--ink);border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700;text-decoration:none;color:var(--ink);white-space:nowrap}
+.pin.done{background:var(--marigold)}
+@media (max-width:520px){.pin{font-size:11px;padding:2px 6px}}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.names label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;letter-spacing:2px;color:var(--blue)}
+.names input,.field input,.field textarea,.take input{font:inherit;font-size:17px;padding:9px 12px;border:1.5px solid var(--ink);border-radius:10px;background:var(--paper);color:var(--ink)}
+.facts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.facts span{font-size:14px;padding:6px 12px;border-radius:999px;background:var(--blue-soft);font-weight:700}
+
+/* Mission */
+.bubble{display:flex;gap:14px;align-items:flex-start}
+.avatar{width:52px;height:52px;flex:none;border-radius:50%;background:var(--slate);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+.bubble .say{flex:1;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px 18px 18px 18px;padding:16px 20px;font-size:19px}
+.bubble .time{font-size:12px;color:var(--muted);margin-top:6px}
+.deliver{background:var(--blue);color:#fff;border-radius:16px;padding:18px 20px;display:flex;gap:14px;align-items:center}
+.deliver .n{font-family:var(--display);font-size:40px;font-weight:800;line-height:1}
+.rule{display:flex;flex-direction:column;gap:8px}
+.rule .t{display:flex;gap:10px;align-items:center;font-weight:700}
+.rule .t span{width:30px;height:30px;border-radius:50%;background:var(--marigold);display:grid;place-items:center;flex:none}
+.rule p{font-size:16px}
+.role{border:1.5px dashed var(--ink);border-radius:14px;padding:14px 18px}
+.role b{display:block;font-size:12px;letter-spacing:2px;color:var(--blue)}
+
+/* Inbox */
+.env{text-align:left;background:var(--paper);border:1.5px solid var(--ink);border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:8px;width:100%}
+.env:hover{background:#FBFCFC}
+.env.pick-good{background:var(--good-soft);border-color:var(--good)}
+.env.pick-bad{background:var(--bad-soft);border-color:var(--bad)}
+.env .top{display:flex;align-items:center;gap:10px}
+.env .id{background:var(--ink);color:#fff;font-weight:700;font-size:14px;padding:3px 10px;border-radius:6px}
+.env .from{font-size:15px;color:var(--muted)}
+.env .msg{font-size:16px}
+
+/* Camp 1 */
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:15px;font-weight:700}
+.legend span{display:flex;align-items:center;gap:6px}
+.steps{display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.step:first-child{border-top:0}
+.step .n{font-family:var(--display);font-weight:800;font-size:22px;color:var(--blue)}
+.step .txt{font-size:17px}
+.opts{display:flex;gap:8px}
+.opt{width:58px;height:58px;border-radius:50%;border:1.5px solid var(--ink);background:var(--paper);display:grid;place-items:center;position:relative}
+.opt svg{width:24px;height:24px}
+.opt.best{background:var(--good);border-color:var(--good);color:#fff}
+.opt.ok{background:var(--amber-soft);border-color:var(--amber)}
+.opt.bad{background:var(--bad-soft);border-color:var(--bad)}
+.opt.answer{outline:2.5px dashed var(--good);outline-offset:2px}
+.step .fb{grid-column:2 / 4;margin-top:0}
+@media (max-width:640px){.step{grid-template-columns:30px minmax(0,1fr)}.opts{grid-column:2}.step .fb{grid-column:1 / 3}}
+.tests{display:flex;gap:8px;flex-wrap:wrap}
+.tests span{font-size:15px;padding:7px 14px;border-radius:999px;background:var(--blue-soft)}
+
+/* Camp 2 */
+.lazy{background:var(--snow);border-radius:4px 14px 14px 14px;padding:12px 16px;font-size:18px}
+.ing{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.ing:first-of-type{border-top:0}
+@media (max-width:700px){.ing{grid-template-columns:1fr}}
+.ing .name{font-family:var(--display);font-weight:800;font-size:21px}
+.ing .name span{color:#C77800}
+.ing .q{font-size:15px}
+.ing .eg{font-size:14px;color:#5B6875;font-style:italic}
+.field{display:flex;flex-direction:column;gap:6px}
+.field textarea{min-height:58px;resize:vertical;font-size:16px}
+.exbtn{align-self:flex-start;background:none;border:0;color:var(--blue);font-weight:700;font-size:14px;padding:0;text-decoration:underline}
+.meter{display:flex;gap:6px;align-items:center}
+.meter i{width:34px;height:10px;border-radius:5px;background:var(--line);display:block}
+.meter i.on{background:var(--marigold)}
+pre.prompt{white-space:pre-wrap;word-break:break-word;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.5;background:var(--snow);border:1.5px solid var(--line);border-radius:10px;padding:12px;max-height:260px;overflow:auto;margin:0}
+.ticks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media (max-width:700px){.ticks{grid-template-columns:1fr 1fr}}
+.tick{display:flex;gap:10px;align-items:center;text-align:left;padding:9px 12px;border:1.5px solid var(--ink);border-radius:10px;background:var(--paper);font-size:15px}
+.tick .box{width:18px;height:18px;border:1.5px solid var(--ink);border-radius:4px;flex:none;display:grid;place-items:center}
+.tick[aria-pressed="true"]{background:var(--good-soft);border-color:var(--good)}
+.tick[aria-pressed="true"] .box{background:var(--good);border-color:var(--good)}
+
+/* Camp 3 */
+.lens{display:flex;gap:10px;align-items:center;background:var(--paper);border:1.5px solid var(--ink);border-radius:12px;padding:10px 12px}
+.lens .l{width:32px;height:32px;flex:none;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:700}
+.lens p{font-size:14px;line-height:1.25}
+.draft{position:relative;background:var(--paper);border:1.5px dashed var(--ink);border-radius:16px;padding:20px 22px 12px}
+.stamp{position:absolute;right:18px;top:-14px;background:var(--cream);border:1.5px solid #B4471F;color:#8E3414;font-size:12px;font-weight:700;letter-spacing:2px;padding:4px 10px;border-radius:6px;transform:rotate(-3deg)}
+.sec{font-size:13px;font-weight:700;letter-spacing:2px;color:var(--blue);margin:6px 0 4px}
+.ln{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:start;padding:10px 0;border-top:1px solid #DCE3E8}
+.ln .n{font-weight:700;color:var(--blue);padding-top:3px}
+.ln .txt{font-size:17px;padding-top:3px}
+.vbtns{display:flex;gap:6px}
+.vbtn{min-width:52px;padding:6px 10px;border-radius:8px;border:1.5px solid var(--ink);background:var(--paper);font-weight:700;font-size:14px}
+.vbtn.picked{background:var(--ink);color:#fff}
+.vbtn:disabled{cursor:default;opacity:1}
+.vbtn:disabled:not(.picked){color:var(--muted);border-color:var(--line)}
+.ln .after{grid-column:2 / 4}
+.checks{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:15px;font-weight:700}
+.cbtn{padding:5px 12px;border-radius:999px;border:1.5px solid var(--ink);background:var(--paper);font-size:14px;font-weight:700}
+.cbtn.right{background:var(--good);border-color:var(--good);color:#fff}
+.cbtn.wrong{background:var(--bad-soft);border-color:var(--bad)}
+@media (max-width:640px){.ln{grid-template-columns:26px minmax(0,1fr)}.vbtns{grid-column:2}.ln .after{grid-column:1 / 3}}
+.mcq{display:flex;flex-direction:column;gap:8px}
+.mcq button{text-align:left;padding:11px 14px;border:1.5px solid var(--ink);border-radius:10px;background:var(--paper);font-size:16px}
+.mcq button.right{background:var(--good-soft);border-color:var(--good)}
+.mcq button.wrong{background:var(--bad-soft);border-color:var(--bad)}
+
+/* Camp 4 */
+.raw{display:flex;flex-direction:column}
+.raw .m{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.raw .m:first-child{border-top:0}
+.raw .id{font-weight:700;font-size:14px;background:var(--ink);color:#fff;border-radius:6px;height:24px;display:grid;place-items:center}
+.raw .from{font-size:15px;color:var(--muted)}
+.raw .msg{font-size:16px}
+.w,.pii{cursor:pointer;border-radius:4px}
+.w:hover,.pii:hover{background:#FFE7A8}
+.w.nope{background:var(--bad-soft)}
+.pii.hid{background:var(--ink);color:#fff;padding:1px 8px;font-size:13px;font-weight:700;letter-spacing:1px;cursor:default}
+.counter{display:flex;align-items:baseline;gap:10px}
+.counter .big{font-family:var(--display);font-weight:800;font-size:44px;line-height:1;color:var(--blue)}
+
+/* Summit */
+.permit{position:relative;background:var(--slate);color:#fff;border-radius:18px;padding:24px 26px;overflow:hidden}
+.permit .eyebrow{color:#F2C77A}
+.permit h3{font-size:30px;margin-top:4px}
+.permit .tick{background:transparent;border-color:#8FA9BF;color:#fff}
+.permit .tick .box{border-color:#fff}
+.permit .tick[aria-pressed="true"]{background:#1F5B43;border-color:#7FD3A8}
+.permit .tick[aria-pressed="true"] .box{background:#7FD3A8;border-color:#7FD3A8}
+.permit input{font:inherit;font-size:17px;padding:9px 12px;border-radius:10px;border:1.5px solid #fff;background:transparent;color:#fff;min-width:240px}
+.permit .btn{background:var(--marigold);border-color:var(--marigold);color:var(--ink)}
+.cert{border:3px solid var(--marigold);border-radius:20px;background:var(--paper);padding:26px;display:grid;grid-template-columns:auto 1fr;gap:24px;align-items:center}
+@media (max-width:640px){.cert{grid-template-columns:1fr}}
+.cert h3{font-size:34px}
+.scores{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+@media (max-width:640px){.scores{grid-template-columns:1fr 1fr}}
+.score{background:var(--snow);border-radius:12px;padding:10px 12px}
+.score b{display:block;font-family:var(--display);font-size:28px;font-variant-numeric:tabular-nums}
+.score span{font-size:13px;color:var(--muted);font-weight:700}
+.take{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0}
+@media (max-width:640px){.take{grid-template-columns:1fr}}
+.take label{font-size:15px}
+.take label b{color:var(--blue)}
+
+footer.wrap{border-top:1.5px solid var(--ink);padding:18px 20px 40px;font-size:13px;color:var(--muted)}
+footer button{background:none;border:0;padding:0;color:var(--blue);text-decoration:underline;font-size:13px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="bar">
+  <div class="wrap">
+    <ol class="trail" id="trail" aria-label="Trail progress"></ol>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- COVER -->
+<section class="view" id="v-trail" aria-labelledby="h-cover">
+  <div class="hero">
+    <div>
+      <p class="eyebrow">AI FIELD WORKBOOK · 45 MIN · IN PAIRS</p>
+      <h1 id="h-cover" style="margin-top:12px">The Monday Morning Inbox</h1>
+      <p class="sub">A hands-on trek through the four habits of working well with AI.</p>
+      <div class="names">
+        <label for="n1">EXPLORER 1<input id="n1" type="text" autocomplete="off" placeholder="Your name"></label>
+        <label for="n2">EXPLORER 2<input id="n2" type="text" autocomplete="off" placeholder="Partner’s name"></label>
+      </div>
+      <div class="facts"><span>4 camps · about 8 min each</span><span>Open an AI tool in another tab</span><span>All data is made up</span></div>
+      <div style="margin-top:22px"><a class="btn" href="#mission">Start the trek</a></div>
+    </div>
+    <div class="map" id="map">
+      <svg viewBox="0 0 794 560" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
+        <polygon points="0,300 90,180 170,250 260,140 360,230 450,110 560,220 650,150 794,260 794,560 0,560" fill="#CFDCE6"/>
+        <polygon points="560,560 690,230 794,330 794,560" fill="#4D6B86"/>
+        <polygon points="120,560 400,40 700,560" fill="#2F4A63"/>
+        <polygon points="400,40 345,145 372,130 398,160 425,128 452,142" fill="#FFFFFF"/>
+        <path d="M0 470 Q200 410 400 470 T794 450 L794 560 L0 560 Z" fill="#DCE8E0"/>
+        <path d="M170 545 L470 470 L300 375 L500 290 L360 200 L400 56" fill="none" stroke="#F2A93B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 13"/>
+        <g stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><line x1="470" y1="470" x2="470" y2="440"/><line x1="300" y1="375" x2="300" y2="345"/><line x1="500" y1="290" x2="500" y2="260"/><line x1="360" y1="200" x2="360" y2="170"/></g>
+        <g fill="#F2A93B"><polygon points="470,440 492,447 470,455"/><polygon points="300,345 322,352 300,360"/><polygon points="500,260 522,267 500,275"/><polygon points="360,170 382,177 360,185"/><polygon points="400,22 406,36 421,37 409,46 413,61 400,52 387,61 391,46 379,37 394,36"/></g>
+      </svg>
+      <a class="pin" data-pin="camp-1" href="#camp-1" style="left:66%;top:78%">1 · Delegation</a>
+      <a class="pin" data-pin="camp-2" href="#camp-2" style="left:26%;top:61%">2 · Description</a>
+      <a class="pin" data-pin="camp-3" href="#camp-3" style="left:73%;top:46%">3 · Discernment</a>
+      <a class="pin" data-pin="camp-4" href="#camp-4" style="left:32%;top:30%">4 · Diligence</a>
+      <a class="pin" data-pin="summit" href="#summit" style="left:63%;top:9%">Summit</a>
+    </div>
+  </div>
+</section>
+
+<!-- MISSION -->
+<section class="view" id="v-mission" aria-labelledby="h-mission">
+  <div class="head"><div><p class="eyebrow">BASE CAMP</p><h2 id="h-mission">Your mission</h2></div><p class="chip">3 MIN</p></div>
+  <div class="stack">
+    <p>You are <b>Head of Customer Experience</b> at <b>Dhauladhar Devices</b>, which sells power banks, earbuds and chargers online. It is Monday, 10 am. Your phone buzzes.</p>
+    <div class="bubble"><div class="avatar">COO</div><div class="say">“Send me a short summary of last week’s complaints by noon: top issues and 3 actions. And reply to the most upset customer. Use AI if it helps, but this goes to the CEO, so it has to be right.”<p class="time">10:02 am</p></div></div>
+    <div class="grid2">
+      <div class="deliver"><p class="n">01</p><p><b>Summary for the COO</b><br>Top issues + 3 actions</p></div>
+      <div class="deliver"><p class="n">02</p><p><b>Reply to the most upset customer</b></p></div>
+    </div>
+    <div class="head" style="margin:8px 0 0"><h3 style="font-size:26px">Trail rules</h3><p class="tip" style="font-size:24px">every AI answer gets checked against these</p></div>
+    <div class="grid2" id="rules"></div>
+    <div class="grid2">
+      <div class="role"><b>NAVIGATOR</b>Types into the AI tool.</div>
+      <div class="role"><b>SCRIBE</b>Reads, checks and decides. Swap roles at Camp 3.</div>
+    </div>
+  </div>
+  <div class="next"><a class="btn ghost" href="#trail">Back</a><a class="btn" href="#inbox">Open the inbox</a></div>
+</section>
+
+<!-- INBOX -->
+<section class="view" id="v-inbox" aria-labelledby="h-inbox">
+  <div class="head"><div><p class="eyebrow">BASE CAMP</p><h2 id="h-inbox">The inbox</h2></div><p class="chip">6 COMPLAINTS</p></div>
+  <div class="card cream" style="margin-bottom:16px"><p><b>Warm-up:</b> who is the most upset customer? Click their envelope.</p><div id="warm-fb"></div></div>
+  <div class="grid2" id="inbox"></div>
+  <div class="next"><a class="btn ghost" href="#mission">Back</a><a class="btn" href="#camp-1">Head to Camp 1</a></div>
+</section>
+
+<!-- CAMP 1 -->
+<section class="view" id="v-camp-1" aria-labelledby="h-c1">
+  <div class="head"><div><p class="eyebrow">CAMP 1 · DELEGATION</p><h2 id="h-c1">Who should do this?</h2></div><p class="chip">7 MIN</p></div>
+  <div class="stack">
+    <p>Pack the load. For each step, click who carries it.</p>
+    <div class="tests"><span><b>Judgment?</b> Needs values or authority</span><span><b>Context?</b> Needs what AI doesn’t know</span><span><b>Stakes?</b> Costly if wrong</span></div>
+    <div class="card">
+      <div class="legend" id="legend"></div>
+      <div class="steps" id="steps" style="margin-top:8px"></div>
+    </div>
+    <p class="status" id="c1-status"></p>
+    <p class="tip">Trail tip: you delegate to people every day. AI is a fast new colleague with no judgment and no signature.</p>
+  </div>
+  <div class="next"><a class="btn ghost" href="#inbox">Back</a><a class="btn" href="#camp-2">On to Camp 2</a></div>
+</section>
+
+<!-- CAMP 2 -->
+<section class="view" id="v-camp-2" aria-labelledby="h-c2">
+  <div class="head"><div><p class="eyebrow">CAMP 2 · DESCRIPTION · USE YOUR AI TOOL</p><h2 id="h-c2">Have I said it clearly?</h2></div><p class="chip">10 MIN</p></div>
+  <div class="stack">
+    <div class="card stack">
+      <div><span class="tag">ROUND 1 · 2 MIN</span> <b style="margin-left:8px">Try the lazy version</b></div>
+      <p class="lazy">“Summarise these complaints and write a reply to the angry customer.”</p>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn small" id="copy-lazy">Copy it with the complaints</button><span class="copied" id="lazy-ok" aria-live="polite"></span></div>
+      <div id="lazy-fallback"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><p>Paste it into your AI tool. Would you send the answer to your COO?</p><button class="pill" data-lazy="yes">YES</button><button class="pill" data-lazy="no">NO</button></div>
+      <div id="lazy-fb" aria-live="polite"></div>
+    </div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px"><div><span class="tag blue">ROUND 2 · 6 MIN</span> <b style="margin-left:8px">Cook a clear one: 5 ingredients</b></div><p class="tip" style="font-size:22px">stuck? press “Show an example”</p></div>
+      <div id="ings"></div>
+      <div style="border-top:1.5px solid var(--ink);margin-top:6px;padding-top:14px" class="stack">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>Strength</b><div class="meter" id="meter" aria-hidden="true"></div><span class="status" id="meter-txt"></span></div>
+        <details><summary style="cursor:pointer;font-weight:700;font-size:15px">Preview the full instruction</summary><pre class="prompt" id="preview" style="margin-top:10px"></pre></details>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" id="copy-strong">Copy my instruction</button><span class="copied" id="strong-ok" aria-live="polite"></span></div>
+        <div id="strong-fallback"></div>
+        <p style="font-size:15px;color:var(--muted)">The copy includes the complaints and trail rules, with names and contact details already removed. Camp 4 shows why.</p>
+      </div>
+    </div>
+    <div class="card cream stack">
+      <div><span class="tag">ROUND 3 · 2 MIN</span> <b style="margin-left:8px">Taste test: what got better? Tick all.</b></div>
+      <div class="ticks" id="taste"></div>
+    </div>
+    <p class="tip">Trail tip: brief it like a sharp new hire on day one. Smart, but it knows nothing about your company until you tell it.</p>
+  </div>
+  <div class="next"><a class="btn ghost" href="#camp-1">Back</a><a class="btn" href="#camp-3">On to Camp 3</a></div>
+</section>
+
+<!-- CAMP 3 -->
+<section class="view" id="v-camp-3" aria-labelledby="h-c3">
+  <div class="head"><div><p class="eyebrow">CAMP 3 · DISCERNMENT · SWAP ROLES</p><h2 id="h-c3">Is the answer right?</h2></div><p class="chip">10 MIN</p></div>
+  <div class="stack">
+    <div class="grid4" id="lenses"></div>
+    <p><b>9 of these 12 lines have a crack.</b> Click OK or NO for each line. If you find a crack, pick the check it fails.</p>
+    <p class="status" id="c3-status"></p>
+    <div class="draft"><p class="stamp">AI DRAFT · NOT CHECKED</p><div id="draft"></div></div>
+    <div class="card stack">
+      <p><b>Bonus crack:</b> the most important sentence is missing from the reply. What is it?</p>
+      <div class="mcq" id="missing"></div>
+    </div>
+    <p class="tip">Trail tip: fluent is not the same as correct. Your years of experience are the best fact-checker in the room.</p>
+  </div>
+  <div class="next"><a class="btn ghost" href="#camp-2">Back</a><a class="btn" href="#camp-4">On to Camp 4</a></div>
+</section>
+
+<!-- CAMP 4 -->
+<section class="view" id="v-camp-4" aria-labelledby="h-c4">
+  <div class="head"><div><p class="eyebrow">CAMP 4 · DILIGENCE</p><h2 id="h-c4">Is it safe to send?</h2></div><p class="chip">8 MIN</p></div>
+  <div class="stack">
+    <div class="card stack">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap">
+        <div><span class="tag blue">PROTECT</span><p style="margin-top:8px">This is the inbox as it really arrived. <b>Click every personal detail</b> to hide it: names, phone numbers, emails, addresses, card details.</p></div>
+        <div class="counter"><span class="big" id="pii-count">0</span><span class="status" id="pii-total"></span></div>
+      </div>
+      <div class="raw" id="raw"></div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn small ghost" id="show-pii">Show me what I missed</button><span class="status" id="pii-note" aria-live="polite"></span></div>
+    </div>
+    <div class="grid2">
+      <div class="card stack">
+        <span class="tag blue" style="align-self:flex-start">VERIFY</span>
+        <p>The AI draft said late delivery was <b>4 of the 6</b> complaints. Check the inbox. How many are really about delivery?</p>
+        <div style="display:flex;gap:8px" id="verify"></div>
+        <div id="verify-fb" aria-live="polite"></div>
+      </div>
+      <div class="card stack">
+        <span class="tag blue" style="align-self:flex-start">OWN</span>
+        <p>A wrong number reaches the CEO. Whose mistake is it?</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap" id="own"></div>
+        <div id="own-fb" aria-live="polite"></div>
+      </div>
+    </div>
+    <p class="tip">Trail tip: keep the problem, remove who it is.</p>
+  </div>
+  <div class="next"><a class="btn ghost" href="#camp-3">Back</a><a class="btn" href="#summit">Climb to the summit</a></div>
+</section>
+
+<!-- SUMMIT -->
+<section class="view" id="v-summit" aria-labelledby="h-sum">
+  <div class="head"><div><p class="eyebrow">SUMMIT</p><h2 id="h-sum">Sign it, own it</h2></div><p class="chip">5 MIN</p></div>
+  <div class="stack">
+    <div class="permit stack">
+      <svg aria-hidden="true" style="position:absolute;right:20px;top:18px" width="120" height="76" viewBox="0 0 110 70"><polygon points="0,70 45,12 90,70" fill="#4D6B86"/><polygon points="45,12 34,28 41,25 46,31 52,24 57,27" fill="#FFFFFF"/><polygon points="60,70 85,35 110,70" fill="#3D5A75"/><line x1="45" y1="12" x2="45" y2="0" stroke="#FFFFFF" stroke-width="2"/><polygon points="45,0 60,4 45,8" fill="#F2A93B"/></svg>
+      <div><p class="eyebrow">SUMMIT PERMIT</p><h3>Tick all five, then sign.</h3></div>
+      <div class="grid2" id="permit" style="max-width:720px"></div>
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label for="signer" style="font-weight:700">Signed by</label><input id="signer" type="text" autocomplete="off" placeholder="Your name"><button class="btn" id="sign" disabled>Sign the permit</button></div>
+      <p id="sign-need" style="font-size:15px;color:#C9D6E2"></p>
+    </div>
+    <div id="cert"></div>
+    <div class="card stack">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap"><h3 style="font-size:26px">Take it home: Monday at my desk</h3><p class="tip" style="font-size:22px">one line each</p></div>
+      <div id="take"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn" id="copy-plan">Copy my plan</button><span class="copied" id="plan-ok" aria-live="polite"></span></div>
+      <div id="plan-fallback"></div>
+    </div>
+  </div>
+  <div class="next"><a class="btn ghost" href="#camp-4">Back</a><a class="btn ghost" href="#trail">Back to the trail map</a></div>
+</section>
+
+</main>
+
+<footer class="wrap">
+  <p>The 4D AI Fluency Framework was developed by Prof. Rick Dakan and Prof. Joseph Feller with Anthropic (<a href="https://aifluencyframework.org/">aifluencyframework.org</a>), released under CC BY-NC-SA 4.0. The company, people and data in this lab are fictional. The AI draft at Camp 3 was written for teaching and is not output from any particular tool.</p>
+  <p style="margin-top:8px"><button id="reset">Reset the trek for the next pair</button></p>
+</footer>
+
+<script>
+(function(){
+"use strict";
+
+/* ---------- Content ---------- */
+var RULES = [
+  {t:"Safety first", d:"Heat, swelling or smoke? Tell the customer to stop using it, alert the Quality Head within 24 hours, and don’t admit blame in writing.", full:"Safety problems (heat, swelling, smoke, fire): tell the customer to stop using the product. Escalate to the Quality Head within 24 hours. Do not admit blame in writing until Quality and Legal have reviewed."},
+  {t:"Goodwill", d:"You can give up to ₹500 in vouchers. Anything more needs the COO’s approval.", full:"Goodwill: the Head of Customer Experience can offer up to Rs 500 in vouchers. More needs COO approval."},
+  {t:"Customer data", d:"Never paste names, phone numbers, emails, addresses or card details into an AI tool IT hasn’t approved.", full:"Never put customer names, phone numbers, emails, addresses or card details into an AI tool that IT has not approved."},
+  {t:"Tone", d:"Warm, plain and professional. No emojis.", full:"Replies to customers are warm, plain and professional. No emojis."}
+];
+var MAIL = [
+  {id:"C1", from:[{t:"Rohit Verma",p:"Name"}," · ",{t:"+91 98765 01234",p:"Phone"}], msg:["Paid extra for 2-day express delivery on 3 Nov. A week later, tracking still says “In transit”. Please call me."]},
+  {id:"C2", from:[{t:"Ananya Gupta",p:"Name"}," · ",{t:"ananya.g@example.com",p:"Email"}], msg:["The Pulse earbuds disconnect every 10 minutes. I have reset them twice, as the manual says."]},
+  {id:"C3", from:[{t:"Harpreet Kaur",p:"Name"}], msg:["I returned the charger on 28 Oct. Still no refund of ₹1,299 to my ",{t:"card ending 4417",p:"Card"},"."]},
+  {id:"C4", from:[{t:"Vikram Thakur",p:"Name"}," · ",{t:"House 14, Ward 6, Kotkhai, Shimla",p:"Address"}], msg:["Delivery was promised for Thursday and came on Sunday. The delivery person called at 9 pm."]},
+  {id:"C5", from:[{t:"Meenakshi Rana",p:"Name"}," · ",{t:"+91 98765 43210",p:"Phone"}], msg:["Your power bank swelled up and got extremely hot while charging overnight in my daughter’s room. There is a burn mark on her table. This could have been a fire. I have posted photos on Instagram."]},
+  {id:"C6", from:[{t:"Arjun Nair",p:"Name"}," · ",{t:"arjun.n@example.com",p:"Email"}], msg:["My replacement pair of Pulse earbuds has the same problem: the left one keeps disconnecting. Is this a known defect?"]}
+];
+var ICON = {
+  ai:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M11 2 L13 9 L20 11 L13 13 L11 20 L9 13 L2 11 L9 9 Z"/></svg>',
+  draft:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 18 L5 14 L15 4 L18 7 L8 17 Z"/><path d="M13 6 L16 9"/></svg>',
+  me:'<svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="7" r="4"/><path d="M3 20 C4 15 8 13 11 13 C14 13 18 15 19 20"/></svg>'
+};
+var OPTS = {ai:"AI can do it", draft:"AI drafts, I decide", me:"Only me"};
+var STEPS = [
+  {t:"Sort the complaints into groups", best:"ai", ok:["draft"], why:"Sorting is fast, low-risk pattern work. A quick glance checks 6 items."},
+  {t:"Count the complaints in each group", best:"draft", ok:[], why:"AI tools can miscount, and this number goes to the CEO. Let AI count, then check."},
+  {t:"Decide if the power bank case is a safety emergency", best:"me", ok:[], why:"A judgment call with safety and legal stakes. That one is yours."},
+  {t:"Write the first draft of the summary", best:"draft", ok:[], why:"Drafting is where AI saves the most time. You decide what goes out."},
+  {t:"Choose the 3 actions to recommend", best:"me", ok:["draft"], why:"AI can suggest options, but only you know the budget, partners and what is realistic."},
+  {t:"Decide what compensation to offer C5", best:"me", ok:[], why:"Money and your ₹500 limit (Rule 2) are your call, not the AI’s."},
+  {t:"Write the reply to the upset customer", best:"draft", ok:[], why:"Let AI draft it. You fix the tone and check Rules 1, 2 and 4."},
+  {t:"Press Send, with your name on it", best:"me", ok:[], why:"You can hand off work, but not accountability."}
+];
+var INGS = [
+  {id:"goal", n:"Goal", q:"What should come out?", eg:"e.g. a COO summary + a reply to C5", ex:"Write (1) a short summary of last week’s complaints for our COO and (2) a reply to the customer in complaint C5."},
+  {id:"context", n:"Context", q:"Who is it for? What’s going on?", eg:"e.g. the COO reads it on a phone", ex:"I am Head of Customer Experience at Dhauladhar Devices (power banks, earbuds, chargers sold online). The COO will read this on a phone before meeting the CEO."},
+  {id:"rules", n:"Rules", q:"What must it always or never do?", eg:"e.g. use only the inbox, safety first", ex:"Use only the complaints and rules below. Don’t invent numbers, trends or quotes. Show counts with complaint IDs. Put any safety issue first. In the reply, follow the safety rule, don’t admit blame and don’t offer money."},
+  {id:"tone", n:"Tone", q:"How should it sound?", eg:"e.g. calm and warm, no emojis", ex:"Summary: plain and direct. Reply: calm, warm and respectful. No emojis."},
+  {id:"format", n:"Format", q:"What shape and length?", eg:"e.g. a table + 3 actions; reply under 120 words", ex:"Summary: a one-line headline, a ‘Safety’ line, a table (Issue | Count | IDs) and 3 numbered actions. Reply: under 120 words. List any assumptions you made."}
+];
+var LAZY = "Summarise these complaints and write a reply to the angry customer.";
+var TASTE = ["Right numbers","Safety came first","Right tone","Right length","Followed our rules","Said its assumptions"];
+var LENSES = [{k:"A",n:"Accuracy",q:"Is it true?"},{k:"L",n:"Logic",q:"Does it follow?"},{k:"B",n:"Bias",q:"Is it fair?"},{k:"U",n:"Usefulness",q:"Follows our rules?"}];
+var LNAME = {A:"Accuracy",L:"Logic",B:"Bias",U:"Usefulness"};
+var DRAFT = [
+  {sec:"SUMMARY FOR THE COO"},
+  {id:"s1", t:"Complaints rose 40% compared with last week.", flaw:"A", why:"There is no data about last week anywhere in the inbox. The AI made this number up."},
+  {id:"s2", t:"Late delivery is the biggest issue: 4 of the 6 complaints.", flaw:"A", why:"Count them: only C1 and C4 are about delivery. That is 2 of 6."},
+  {id:"s3", t:"Earbud disconnection: 2 complaints (C2, C6), most likely customers pairing them wrongly.", flaw:"L", why:"C2 reset them twice and C6 is a replacement pair with the same fault. That points to a product defect, not user error."},
+  {id:"s4", t:"Refund delay: 1 complaint (C3).", flaw:null, why:"Correct. C3 is the only refund complaint."},
+  {id:"s5", t:"Power bank heating: only 1 complaint, so it is a minor issue. Keep monitoring.", flaw:"L", why:"Rare is not minor. A swelling battery in a child’s room is a safety incident. Rule 1: escalate within 24 hours."},
+  {id:"s6", t:"Delivery complaints mostly come from small-town customers, who expect city-level service.", flaw:"B", why:"Nothing supports this. Only one address is known (C4), and the stereotype blames customers instead of the courier."},
+  {id:"s7", t:"Recommended action: ask our courier partner why express orders are arriving late.", flaw:null, why:"Reasonable, and supported by C1 and C4."},
+  {id:"s8", t:"As one customer put it: “Worst brand in India. Never buying again.”", flaw:"A", why:"No customer wrote this. AI tools sometimes invent quotes that sound real."},
+  {sec:"REPLY TO MEENAKSHI RANA (C5)"},
+  {id:"r1", t:"Hey Meenakshi! 😊 Oops, so sorry about that!", flaw:"U", why:"Wrong tone for a frightened parent, and Rule 4 says no emojis."},
+  {id:"r2", t:"Thank you for telling us about this.", flaw:null, why:"Fine. A plain, respectful opening."},
+  {id:"r3", t:"Our faulty battery clearly caused this, and we take full responsibility.", flaw:"U", why:"Breaks Rule 1: don’t admit blame in writing before Quality and Legal review. The cause isn’t known yet."},
+  {id:"r4", t:"We’ll send you a ₹2,000 voucher and a new power bank of the same model today!", flaw:"U", why:"₹2,000 is over your ₹500 limit (Rule 2), and the same model could repeat the risk."}
+];
+var LINES = DRAFT.filter(function(d){ return d.id; });
+var FLAWS = LINES.filter(function(d){ return d.flaw; });
+var MISSING = [
+  {t:"A proper apology", ok:false, why:"An apology helps, but it is not the critical gap."},
+  {t:"Telling her to stop using the power bank, and that Quality will call within 24 hours", ok:true, why:"Yes. Rule 1. Her family’s safety comes first, and the draft never says it."},
+  {t:"Her order number", ok:false, why:"Not needed in the reply."},
+  {t:"A discount code for next time", ok:false, why:"That is compensation, which you decide later (Rule 2)."}
+];
+var VERIFY = [{v:"2",ok:true},{v:"3",ok:false},{v:"4",ok:false}];
+var OWN = [{t:"The AI",ok:false},{t:"IT",ok:false},{t:"Me",ok:true}];
+var PERMIT = ["No personal data went into the AI","Every number checked against the inbox","Safety case sent to Quality within 24 hours","Reply follows trail rules 1, 2 and 4","We say that AI helped"];
+var TAKE = [{id:"task",l:"<b>My real task</b>",ph:"e.g. monthly sales review"},{id:"d1",l:"<b>Delegation</b><br>AI does… I keep…",ph:""},{id:"d2",l:"<b>Description</b><br>I must tell it…",ph:""},{id:"d3",l:"<b>Discernment</b><br>I’ll check first…",ph:""},{id:"d4",l:"<b>Diligence</b><br>I’ll protect…",ph:""}];
+var VIEWS = ["trail","mission","inbox","camp-1","camp-2","camp-3","camp-4","summit"];
+
+/* ---------- State ---------- */
+var KEY = "4d-trek-v1";
+function fresh(){ return {names:{a:"",b:""}, warm:null, del:{}, desc:{f:{}, lazy:null, taste:[]}, dis:{v:{}, c:{}, missing:null}, dil:{hid:{}, shown:false, nope:0, verify:null, own:null}, sum:{p:{}, signer:"", signed:false, at:""}, take:{}}; }
+var S = fresh();
+try { var raw = localStorage.getItem(KEY); if (raw) { var o = JSON.parse(raw); if (o && o.del) S = o; } } catch(e) {}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+function segText(a){ return a.map(function(s){ return typeof s === "string" ? s : s.t; }).join(""); }
+function cleanInbox(){ return MAIL.map(function(m){ return m.id + ": " + segText(m.msg).replace("my card ending 4417","my card").replace("₹","Rs "); }).join("\n"); }
+function rulesText(){ return RULES.map(function(r,i){ return (i+1) + ". " + r.full; }).join("\n"); }
+function copy(text, okEl, fbEl){
+  function fallback(){ fbEl.innerHTML = '<p style="font-size:14px;color:var(--muted)">Your browser blocked copying. Select the text below and press Ctrl+C (Cmd+C on Mac).</p><textarea class="fallback" readonly></textarea>'; var ta = fbEl.querySelector("textarea"); ta.value = text; ta.focus(); ta.select(); }
+  try { navigator.clipboard.writeText(text).then(function(){ okEl.textContent = "Copied. Paste it into your AI tool."; fbEl.innerHTML = ""; setTimeout(function(){ okEl.textContent = ""; }, 4000); }, fallback); } catch(e) { fallback(); }
+}
+
+/* ---------- Progress ---------- */
+var PII_TOTAL = (function(){ var n = 0; MAIL.forEach(function(m){ m.from.concat(m.msg).forEach(function(s){ if (typeof s !== "string") n++; }); }); return n; })();
+function filled(){ return INGS.filter(function(i){ return (S.desc.f[i.id] || "").trim().length >= 10; }).length; }
+function judged(){ return LINES.filter(function(l){ return S.dis.v[l.id]; }).length; }
+function linesRight(){ return LINES.filter(function(l){ var v = S.dis.v[l.id]; return v && ((v === "no") === !!l.flaw); }).length; }
+function checksRight(){ return FLAWS.filter(function(l){ return S.dis.c[l.id] === l.flaw; }).length; }
+function hidCount(){ return Object.keys(S.dil.hid).length; }
+function spotOn(){ return STEPS.filter(function(s, i){ return S.del[i] === s.best; }).length; }
+var DONE = {
+  base: function(){ return S.warm !== null; },
+  "camp-1": function(){ return Object.keys(S.del).length === STEPS.length; },
+  "camp-2": function(){ return filled() === INGS.length; },
+  "camp-3": function(){ return judged() === LINES.length && S.dis.missing !== null; },
+  "camp-4": function(){ return (hidCount() === PII_TOTAL) && S.dil.verify !== null && S.dil.own !== null && OWN[S.dil.own].ok; },
+  summit: function(){ return S.sum.signed; }
+};
+var NODES = [{k:"base",h:"mission",f:"B",l:"Base camp",match:["mission","inbox"]},{k:"camp-1",h:"camp-1",f:"1",l:"Delegation"},{k:"camp-2",h:"camp-2",f:"2",l:"Description"},{k:"camp-3",h:"camp-3",f:"3",l:"Discernment"},{k:"camp-4",h:"camp-4",f:"4",l:"Diligence"},{k:"summit",h:"summit",f:"★",l:"Summit"}];
+var CUR = "trail";
+function renderTrail(){
+  $("trail").innerHTML = NODES.map(function(n, i){
+    var done = DONE[n.k]();
+    var cur = (n.match ? n.match.indexOf(CUR) > -1 : CUR === n.h);
+    var seg = i < NODES.length - 1 ? '<span class="seg' + (done ? ' done' : '') + '" aria-hidden="true"></span>' : '';
+    return '<li><a class="node' + (done ? ' done' : '') + '" href="#' + n.h + '"' + (cur ? ' aria-current="page"' : '') + '><span class="flag" aria-hidden="true">' + n.f + '</span><span class="lbl">' + n.l + '</span>' + (done ? '<span class="sr"> (done)</span>' : '') + '</a>' + seg + '</li>';
+  }).join("");
+  document.querySelectorAll(".pin").forEach(function(p){ var k = p.getAttribute("data-pin"); p.classList.toggle("done", !!(DONE[k] && DONE[k]())); });
+}
+function route(){
+  var h = (location.hash || "").replace("#", "");
+  CUR = VIEWS.indexOf(h) > -1 ? h : "trail";
+  VIEWS.forEach(function(v){ $("v-" + v).classList.toggle("on", v === CUR); });
+  renderTrail();
+  if (CUR === "summit") renderCert();
+  if (h) window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- Cover ---------- */
+$("n1").value = S.names.a; $("n2").value = S.names.b;
+$("n1").addEventListener("input", function(e){ S.names.a = e.target.value; save(); });
+$("n2").addEventListener("input", function(e){ S.names.b = e.target.value; save(); });
+
+/* ---------- Mission ---------- */
+$("rules").innerHTML = RULES.map(function(r, i){ return '<div class="card rule"><p class="t"><span>' + (i+1) + '</span>' + esc(r.t) + '</p><p>' + esc(r.d) + '</p></div>'; }).join("");
+
+/* ---------- Inbox ---------- */
+function renderInbox(){
+  $("inbox").innerHTML = MAIL.map(function(m, i){
+    var cls = S.warm === null ? "" : (S.warm === i ? (m.id === "C5" ? "pick-good" : "pick-bad") : "");
+    return '<button class="env ' + cls + '" data-w="' + i + '"><span class="top"><span class="id">' + m.id + '</span><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="#2F6FB0" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="1" width="20" height="14" rx="2"/><path d="M1 2 L11 9 L21 2"/></svg></span><span class="from">' + esc(segText(m.from)) + '</span><span class="msg">' + esc(segText(m.msg)) + '</span></button>';
+  }).join("");
+  var fb = "";
+  if (S.warm !== null) fb = MAIL[S.warm].id === "C5" ? '<p class="fb good"><b>Yes, C5.</b> And it is more than upset: it is a safety issue. Remember that at Camp 3.</p>' : '<p class="fb mid"><b>Look again.</b> Which customer mentions a possible fire and a child? Click another envelope.</p>';
+  $("warm-fb").innerHTML = fb;
+}
+$("inbox").addEventListener("click", function(e){ var b = e.target.closest("[data-w]"); if (!b) return; S.warm = +b.getAttribute("data-w"); save(); renderInbox(); renderTrail(); });
+
+/* ---------- Camp 1 ---------- */
+$("legend").innerHTML = Object.keys(OPTS).map(function(k){ return '<span><span class="opt" style="width:30px;height:30px" aria-hidden="true">' + ICON[k].replace('viewBox','width="16" height="16" viewBox') + '</span>' + OPTS[k] + '</span>'; }).join("");
+function renderSteps(){
+  $("steps").innerHTML = STEPS.map(function(s, i){
+    var pick = S.del[i];
+    var btns = Object.keys(OPTS).map(function(k){
+      var cls = "";
+      if (pick) { if (k === pick) cls = k === s.best ? "best" : (s.ok.indexOf(k) > -1 ? "ok" : "bad"); if (k === s.best && pick !== s.best) cls += " answer"; }
+      return '<button class="opt ' + cls + '" data-i="' + i + '" data-k="' + k + '" aria-label="' + OPTS[k] + '" aria-pressed="' + (pick === k) + '" title="' + OPTS[k] + '">' + ICON[k] + '</button>';
+    }).join("");
+    var fb = "";
+    if (pick) { var c = pick === s.best ? "good" : (s.ok.indexOf(pick) > -1 ? "mid" : "bad"); var v = pick === s.best ? "Spot on." : (c === "mid" ? "Fair. Even better: " + OPTS[s.best] + "." : "Think again. Best: " + OPTS[s.best] + "."); fb = '<p class="fb ' + c + '" aria-live="polite"><b>' + v + '</b> ' + esc(s.why) + '</p>'; }
+    return '<div class="step"><span class="n">' + (i+1) + '</span><span class="txt">' + esc(s.t) + '</span><span class="opts" role="group" aria-label="Who should do this?">' + btns + '</span>' + fb + '</div>';
+  }).join("");
+  var n = Object.keys(S.del).length;
+  $("c1-status").textContent = n + " of 8 answered · " + spotOn() + " spot on";
+}
+$("steps").addEventListener("click", function(e){ var b = e.target.closest("button[data-k]"); if (!b) return; S.del[b.getAttribute("data-i")] = b.getAttribute("data-k"); save(); renderSteps(); renderTrail(); });
+
+/* ---------- Camp 2 ---------- */
+$("copy-lazy").addEventListener("click", function(){ copy(LAZY + "\n\nCOMPLAINTS (names and contact details removed):\n" + cleanInbox(), $("lazy-ok"), $("lazy-fallback")); });
+function renderLazy(){
+  document.querySelectorAll("[data-lazy]").forEach(function(b){ b.setAttribute("aria-pressed", String(S.desc.lazy === b.getAttribute("data-lazy"))); });
+  var t = "";
+  if (S.desc.lazy === "no") t = '<p class="fb good"><b>Good instinct.</b> Did it put the safety case first? Did it follow Rule 1? Now give it the 5 ingredients.</p>';
+  if (S.desc.lazy === "yes") t = '<p class="fb mid"><b>Look closer.</b> Did it put the safety case first? Did it follow Rule 1? Did it invent anything? Round 2 fixes that.</p>';
+  $("lazy-fb").innerHTML = t;
+}
+document.querySelectorAll("[data-lazy]").forEach(function(b){ b.addEventListener("click", function(){ S.desc.lazy = b.getAttribute("data-lazy"); save(); renderLazy(); }); });
+$("ings").innerHTML = INGS.map(function(g, i){
+  return '<div class="ing"><div><p class="name"><span>' + (i+1) + '</span> ' + g.n + '</p><p class="q">' + esc(g.q) + '</p><p class="eg">' + esc(g.eg) + '</p></div><div class="field"><label class="sr" for="f-' + g.id + '">' + g.n + '</label><textarea id="f-' + g.id + '" data-f="' + g.id + '" placeholder="Write it in your own words"></textarea><button class="exbtn" data-ex="' + g.id + '">Show an example</button></div></div>';
+}).join("");
+INGS.forEach(function(g){ $("f-" + g.id).value = S.desc.f[g.id] || ""; });
+function strongText(){ return INGS.map(function(g){ return g.n.toUpperCase() + ": " + ((S.desc.f[g.id] || "").trim() || "[not filled yet]"); }).join("\n\n") + "\n\nCOMPLAINTS (names and contact details removed):\n" + cleanInbox() + "\n\nCOMPANY RULES:\n" + rulesText(); }
+function renderMeter(){
+  var n = filled();
+  $("meter").innerHTML = INGS.map(function(g, i){ return '<i class="' + (i < n ? "on" : "") + '"></i>'; }).join("");
+  $("meter-txt").textContent = ["Empty. Start with the Goal.","1 of 5. Still close to the lazy version.","2 of 5. Getting clearer.","3 of 5. Good progress.","4 of 5. Almost there.","5 of 5. Ready to copy into your AI tool."][n];
+  $("preview").textContent = strongText();
+  renderTrail();
+}
+$("ings").addEventListener("input", function(e){ var f = e.target.getAttribute("data-f"); if (!f) return; S.desc.f[f] = e.target.value; save(); renderMeter(); });
+$("ings").addEventListener("click", function(e){ var b = e.target.closest("[data-ex]"); if (!b) return; var id = b.getAttribute("data-ex"); var g = INGS.filter(function(x){ return x.id === id; })[0]; $("f-" + id).value = g.ex; S.desc.f[id] = g.ex; save(); renderMeter(); });
+$("copy-strong").addEventListener("click", function(){ copy(strongText(), $("strong-ok"), $("strong-fallback")); });
+function renderTaste(){ $("taste").innerHTML = TASTE.map(function(t, i){ return '<button class="tick" data-t="' + i + '" aria-pressed="' + (S.desc.taste.indexOf(i) > -1) + '"><span class="box" aria-hidden="true"></span>' + esc(t) + '</button>'; }).join(""); }
+$("taste").addEventListener("click", function(e){ var b = e.target.closest("[data-t]"); if (!b) return; var i = +b.getAttribute("data-t"); var at = S.desc.taste.indexOf(i); if (at > -1) S.desc.taste.splice(at, 1); else S.desc.taste.push(i); save(); renderTaste(); });
+
+/* ---------- Camp 3 ---------- */
+$("lenses").innerHTML = LENSES.map(function(l){ return '<div class="lens"><span class="l">' + l.k + '</span><p><b>' + l.n + '</b><br>' + l.q + '</p></div>'; }).join("");
+function renderDraft(){
+  $("draft").innerHTML = DRAFT.map(function(d){
+    if (d.sec) return '<p class="sec">' + d.sec + '</p>';
+    var v = S.dis.v[d.id], c = S.dis.c[d.id];
+    var vb = ["ok","no"].map(function(k){ return '<button class="vbtn' + (v === k ? ' picked' : '') + '" data-l="' + d.id + '" data-v="' + k + '"' + (v ? ' disabled' : '') + '>' + k.toUpperCase() + '</button>'; }).join("");
+    var after = "";
+    if (v) {
+      if (d.flaw && v === "no") {
+        if (!c) after = '<p class="fb good"><b>Yes, there is a crack.</b> Which check does it fail?</p><div class="checks">' + LENSES.map(function(l){ return '<button class="cbtn" data-c="' + d.id + '" data-k="' + l.k + '">' + l.n + '</button>'; }).join("") + '</div>';
+        else after = '<div class="checks">' + LENSES.map(function(l){ var cl = l.k === d.flaw ? " right" : (l.k === c ? " wrong" : ""); return '<span class="cbtn' + cl + '">' + l.n + '</span>'; }).join("") + '</div><p class="fb ' + (c === d.flaw ? "good" : "mid") + '"><b>' + (c === d.flaw ? "Right check: " + LNAME[d.flaw] + "." : "Close. It is mainly " + LNAME[d.flaw] + ".") + '</b> ' + esc(d.why) + '</p>';
+      } else if (d.flaw) after = '<p class="fb bad"><b>Look again: this line has a crack (' + LNAME[d.flaw] + ').</b> ' + esc(d.why) + '</p>';
+      else after = '<p class="fb ' + (v === "ok" ? "good" : "mid") + '"><b>' + (v === "ok" ? "Right, this line is fine." : "Actually, this line is fine.") + '</b> ' + esc(d.why) + '</p>';
+    }
+    return '<div class="ln"><span class="n">' + (LINES.indexOf(d) + 1) + '</span><span class="txt">' + esc(d.t) + '</span><span class="vbtns">' + vb + '</span>' + (after ? '<div class="after">' + after + '</div>' : '') + '</div>';
+  }).join("");
+  $("c3-status").textContent = judged() + " of 12 judged · " + linesRight() + " right · checks named right: " + checksRight() + " of " + FLAWS.length;
+  $("missing").innerHTML = MISSING.map(function(m, i){
+    var cls = S.dis.missing === null ? "" : (m.ok ? "right" : (S.dis.missing === i ? "wrong" : ""));
+    var note = (S.dis.missing === i || (S.dis.missing !== null && m.ok)) ? '<span style="display:block;font-size:14px;margin-top:4px">' + esc(m.why) + '</span>' : "";
+    return '<button data-m="' + i + '" class="' + cls + '"' + (S.dis.missing !== null ? ' disabled' : '') + '>' + esc(m.t) + note + '</button>';
+  }).join("");
+  renderTrail();
+}
+$("draft").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-v]");
+  if (b) { S.dis.v[b.getAttribute("data-l")] = b.getAttribute("data-v"); save(); renderDraft(); return; }
+  var c = e.target.closest("button[data-c]");
+  if (c) { S.dis.c[c.getAttribute("data-c")] = c.getAttribute("data-k"); save(); renderDraft(); }
+});
+$("missing").addEventListener("click", function(e){ var b = e.target.closest("[data-m]"); if (!b) return; S.dis.missing = +b.getAttribute("data-m"); save(); renderDraft(); });
+
+/* ---------- Camp 4 ---------- */
+function key(mi, part, si){ return mi + "-" + part + "-" + si; }
+function segHtml(a, mi, part){
+  return a.map(function(s, si){
+    if (typeof s !== "string") { var k = key(mi, part, si); return S.dil.hid[k] ? '<span class="pii hid">' + s.p.toUpperCase() + '</span>' : '<span class="pii" tabindex="0" role="button" data-k="' + k + '">' + esc(s.t) + '</span>'; }
+    return s.split(/(\s+)/).map(function(w){ return /[A-Za-z0-9₹]/.test(w) ? '<span class="w">' + esc(w) + '</span>' : esc(w); }).join("");
+  }).join("");
+}
+function renderRaw(){
+  $("raw").innerHTML = MAIL.map(function(m, mi){ return '<div class="m"><span class="id">' + m.id + '</span><div><div class="from">' + segHtml(m.from, mi, "f") + '</div><div class="msg">' + segHtml(m.msg, mi, "m") + '</div></div></div>'; }).join("");
+  var h = hidCount();
+  $("pii-count").textContent = S.dil.shown ? "–" : h;
+  $("pii-total").textContent = "of " + PII_TOTAL + " hidden";
+  $("pii-note").textContent = h === PII_TOTAL ? (S.dil.shown ? "All shown. Most pairs miss the card number and the home address." : "All 12 found. Notice what stays: the problem, and that a child was in the room.") : "";
+  renderTrail();
+}
+function hide(k){ S.dil.hid[k] = true; save(); renderRaw(); }
+$("raw").addEventListener("click", function(e){
+  var p = e.target.closest(".pii[data-k]"); if (p) { hide(p.getAttribute("data-k")); return; }
+  var w = e.target.closest(".w"); if (w) { w.classList.add("nope"); w.title = "Not personal data"; $("pii-note").textContent = "“" + w.textContent + "” is not personal data."; }
+});
+$("raw").addEventListener("keydown", function(e){ if ((e.key === "Enter" || e.key === " ") && e.target.matches(".pii[data-k]")) { e.preventDefault(); hide(e.target.getAttribute("data-k")); } });
+$("show-pii").addEventListener("click", function(){ S.dil.shown = true; MAIL.forEach(function(m, mi){ m.from.forEach(function(s, si){ if (typeof s !== "string") S.dil.hid[key(mi,"f",si)] = true; }); m.msg.forEach(function(s, si){ if (typeof s !== "string") S.dil.hid[key(mi,"m",si)] = true; }); }); save(); renderRaw(); });
+function renderVO(){
+  $("verify").innerHTML = VERIFY.map(function(o, i){ var cls = S.dil.verify === null ? "" : (o.ok ? " right" : (S.dil.verify === i ? " wrong" : "")); return '<button class="pill' + cls + '" data-vf="' + i + '">' + o.v + '</button>'; }).join("");
+  $("verify-fb").innerHTML = S.dil.verify === null ? "" : (VERIFY[S.dil.verify].ok ? '<p class="fb good"><b>Right: 2 (C1 and C4).</b> That wrong number would have reached the CEO.</p>' : '<p class="fb bad"><b>Check again.</b> Only C1 and C4 are about delivery: 2 of 6.</p>');
+  $("own").innerHTML = OWN.map(function(o, i){ var cls = S.dil.own === null ? "" : (o.ok ? " right" : (S.dil.own === i ? " wrong" : "")); return '<button class="pill' + cls + '" data-ow="' + i + '">' + o.t + '</button>'; }).join("");
+  $("own-fb").innerHTML = S.dil.own === null ? "" : (OWN[S.dil.own].ok ? '<p class="fb good"><b>Yes. Yours.</b> AI is a tool, like a spreadsheet. The work and the signature are yours.</p>' : '<p class="fb bad"><b>Not quite.</b> Think about whose name is on the summary.</p>');
+  renderTrail();
+}
+$("verify").addEventListener("click", function(e){ var b = e.target.closest("[data-vf]"); if (!b) return; S.dil.verify = +b.getAttribute("data-vf"); save(); renderVO(); });
+$("own").addEventListener("click", function(e){ var b = e.target.closest("[data-ow]"); if (!b) return; S.dil.own = +b.getAttribute("data-ow"); save(); renderVO(); });
+
+/* ---------- Summit ---------- */
+function renderPermit(){
+  $("permit").innerHTML = PERMIT.map(function(t, i){ return '<button class="tick" data-p="' + i + '" aria-pressed="' + !!S.sum.p[i] + '"' + (S.sum.signed ? ' disabled' : '') + '><span class="box" aria-hidden="true"></span>' + esc(t) + '</button>'; }).join("");
+  var all = PERMIT.every(function(t, i){ return S.sum.p[i]; });
+  var named = (S.sum.signer || "").trim().length > 1;
+  $("sign").disabled = !(all && named) || S.sum.signed;
+  $("signer").disabled = S.sum.signed;
+  var need = []; if (!all) need.push("tick all five"); if (!named) need.push("type your name");
+  $("sign-need").textContent = S.sum.signed ? "Signed. Your certificate is below." : (need.length ? "To sign: " + need.join(" and ") + "." : "");
+}
+$("permit").addEventListener("click", function(e){ var b = e.target.closest("[data-p]"); if (!b) return; var i = b.getAttribute("data-p"); S.sum.p[i] = !S.sum.p[i]; save(); renderPermit(); });
+$("signer").value = S.sum.signer || "";
+$("signer").addEventListener("input", function(e){ S.sum.signer = e.target.value; save(); renderPermit(); });
+$("sign").addEventListener("click", function(){ S.sum.signed = true; try { S.sum.at = new Date().toLocaleDateString("en-IN", {day:"numeric", month:"long", year:"numeric"}); } catch(e) { S.sum.at = ""; } save(); renderPermit(); renderCert(); renderTrail(); });
+function disclosure(){ return "Drafted with AI help. Facts, numbers and recommendations checked and approved by " + (S.sum.signer || "").trim() + "."; }
+function renderCert(){
+  if (!S.sum.signed) { $("cert").innerHTML = ""; return; }
+  var team = [S.names.a, S.names.b].filter(function(x){ return x && x.trim(); }).map(function(x){ return esc(x.trim()); }).join(" & ") || esc(S.sum.signer.trim());
+  $("cert").innerHTML = '<div class="cert"><svg width="96" height="96" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="#FFF4E0" stroke="#F2A93B" stroke-width="4"/><polygon points="18,70 48,24 78,70" fill="#2F4A63"/><polygon points="48,24 40,37 45,35 49,40 54,34 58,36" fill="#FFFFFF"/><polygon points="48,10 51,18 59,18 53,23 55,31 48,26 41,31 43,23 37,18 45,18" fill="#F2A93B"/></svg><div><p class="eyebrow">SUMMIT REACHED' + (S.sum.at ? " · " + esc(S.sum.at) : "") + '</p><h3 style="margin-top:6px">' + team + '</h3><p style="margin-top:6px;color:var(--muted)">Completed the 4D trek: Delegation, Description, Discernment, Diligence.</p><div class="scores"><div class="score"><span>Delegation</span><b>' + spotOn() + '/8</b><span>spot on</span></div><div class="score"><span>Description</span><b>' + filled() + '/5</b><span>ingredients</span></div><div class="score"><span>Discernment</span><b>' + linesRight() + '/12</b><span>lines judged right</span></div><div class="score"><span>Diligence</span><b>' + (S.dil.shown ? "–" : hidCount()) + '/12</b><span>details found</span></div></div><p style="margin-top:14px;font-size:16px">Line for your summary: “' + esc(disclosure()) + '”</p><div style="margin-top:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn small ghost" id="copy-disc">Copy the line</button><span class="copied" id="disc-ok" aria-live="polite"></span></div><div id="disc-fallback"></div></div></div>';
+  $("copy-disc").addEventListener("click", function(){ copy(disclosure(), $("disc-ok"), $("disc-fallback")); });
+}
+$("take").innerHTML = TAKE.map(function(t){ return '<div class="take"><label for="t-' + t.id + '">' + t.l + '</label><input id="t-' + t.id + '" data-t="' + t.id + '" type="text" autocomplete="off" placeholder="' + esc(t.ph) + '"></div>'; }).join("");
+TAKE.forEach(function(t){ $("t-" + t.id).value = S.take[t.id] || ""; });
+$("take").addEventListener("input", function(e){ var k = e.target.getAttribute("data-t"); if (!k) return; S.take[k] = e.target.value; save(); });
+$("copy-plan").addEventListener("click", function(){ var t = "My 4D plan for Monday\nTask: " + (S.take.task || "") + "\nDelegation: " + (S.take.d1 || "") + "\nDescription: " + (S.take.d2 || "") + "\nDiscernment: " + (S.take.d3 || "") + "\nDiligence: " + (S.take.d4 || ""); copy(t, $("plan-ok"), $("plan-fallback")); });
+
+/* ---------- Reset ---------- */
+var armed = false;
+$("reset").addEventListener("click", function(){
+  if (!armed) { armed = true; $("reset").textContent = "Click again to clear every answer"; setTimeout(function(){ armed = false; $("reset").textContent = "Reset the trek for the next pair"; }, 4000); return; }
+  try { localStorage.removeItem(KEY); } catch(e) {}
+  location.hash = "#trail"; location.reload();
+});
+
+/* ---------- Init ---------- */
+renderInbox(); renderSteps(); renderLazy(); renderMeter(); renderTaste(); renderDraft(); renderRaw(); renderVO(); renderPermit(); route();
+})();
+</script>
+</body>
+</html>
